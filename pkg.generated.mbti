@@ -17,10 +17,25 @@ pub fn verify(Cluster, Array[Step], swing? : Int32) -> String?
 // Errors
 
 // Types and methods
+#derive(@json.ToJson)
+pub struct Blocker {
+  service : String
+  replica : Int32
+  waiting_for : Array[String]
+  shortage : Map[String, Int32]
+}
+
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct Cluster {
   nodes : Array[Node]
   services : Array[Service]
+}
+
+#derive(@json.ToJson)
+pub struct DeadEnd {
+  prefix : Array[Step]
+  free : Map[String, Int32]
+  blockers : Array[Blocker]
 }
 
 #derive(@json.FromJson, @json.ToJson)
@@ -36,6 +51,7 @@ pub struct Report {
   detail : String
   swing : Int32
   states : Int32
+  dead_end : DeadEnd?
   steps : Array[Step]
 }
 

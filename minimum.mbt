@@ -12,6 +12,7 @@ pub fn minimum(
   let mut used = 0
   let mut lo = 0
   let mut hi = max_swing
+  let mut dead = None
   let mut best : Report? = None
   while lo <= hi {
     if used >= limit {
@@ -25,7 +26,10 @@ pub fn minimum(
         best = Some(r)
         hi = mid - 1
       }
-      "blocked" => lo = mid + 1
+      "blocked" => {
+        dead = r.dead_end
+        lo = mid + 1
+      }
       _ => return { ..r, states: used, }
     }
   }
@@ -35,6 +39,7 @@ pub fn minimum(
       {
         ..failure("blocked", "no plan within configured swing bound", used),
         swing: max_swing,
+        dead_end: dead,
       }
   }
 }

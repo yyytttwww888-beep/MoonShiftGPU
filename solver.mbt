@@ -6,6 +6,7 @@ pub struct Report {
   detail : String
   swing : Int32
   states : Int32
+  dead_end : DeadEnd?
   steps : Array[Step]
 }
 
@@ -27,6 +28,7 @@ priv struct Search {
   visited : Map[String, Bool]
   limit : Int32
   mut limited : Bool
+  mut dead : DeadEnd?
 }
 
 ///|
@@ -51,6 +53,7 @@ fn Search::visit(self : Search) -> Bool {
       pending[u.spec.name] = true
     }
   }
+  let mut moved = false
   for i, u in self.slots {
     let s = u.spec
     if self.loc[i] >= 0 || s.after.iter().any(fn(d) { pending.contains(d) }) {
@@ -67,6 +70,7 @@ fn Search::visit(self : Search) -> Bool {
       if self.free[t] < s.new_gpu {
         continue
       }
+      moved = true
       self.loc[i] = if t == spare { -2 } else { t }
       self.free[t] -= s.new_gpu
       self.free[src] += released
@@ -90,12 +94,15 @@ fn Search::visit(self : Search) -> Bool {
       }
     }
   }
+  if !moved {
+    self.record(pending)
+  }
   false
 }
 
 ///|
 fn failure(status : String, detail : String, states : Int32) -> Report {
-  { status, detail, swing: 0, states, steps: [], }
+  { status, detail, swing: 0, states, steps: [], dead_end: None, }
 }
 
 ///|
@@ -141,6 +148,7 @@ pub fn plan(c : Cluster, swing~ : Int32 = 0, limit~ : Int32 = 50000) -> Report {
     visited: Map([]),
     limit,
     limited: false,
+    dead: None,
   }
   let ok = search.visit()
   let states = search.visited.length()
@@ -148,7 +156,11 @@ pub fn plan(c : Cluster, swing~ : Int32 = 0, limit~ : Int32 = 50000) -> Report {
     return failure("unknown", "state limit reached", states)
   }
   if !ok {
-    return failure("blocked", "no complete plan", states)
+    return {
+      ..failure("blocked", "no complete plan", states),
+      swing,
+      dead_end: search.dead,
+    }
   }
   if verify(c, search.path, swing~) is Some(e) {
     return failure("internal_error", e, states)
@@ -159,5 +171,6 @@ pub fn plan(c : Cluster, swing~ : Int32 = 0, limit~ : Int32 = 50000) -> Report {
     swing,
     states,
     steps: search.path,
+    dead_end: None,
   }
 }
