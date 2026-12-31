@@ -1,0 +1,40 @@
+// Generated file, DON'T EDIT IT
+package "yyytttwww888-beep/moonshiftgpu"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn validate(Cluster) -> String?
+
+// Errors
+
+// Types and methods
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Cluster {
+  nodes : Array[Node]
+  services : Array[Service]
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Node {
+  name : String
+  gpus : Int32
+  reserved : Int32
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Service {
+  name : String
+  old_nodes : Array[String]
+  old_gpu : Int32
+  new_gpu : Int32
+  eligible : Array[String]
+  after : Array[String]
+  staging : Bool
+}
+
+// Type aliases
+
+// Traits
