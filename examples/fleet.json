@@ -1,0 +1,14 @@
+{
+  "nodes": [
+    {"name":"A100-01","gpus":8,"reserved":2},
+    {"name":"A100-02","gpus":8,"reserved":0},
+    {"name":"A40-03","gpus":4,"reserved":0}
+  ],
+  "services": [
+    {"name":"chat","old_nodes":["A100-01","A100-02"],"old_gpu":4,"new_gpu":4,"eligible":["A100-02","A100-01"],"after":["embed"],"staging":true},
+    {"name":"embed","old_nodes":["A100-02"],"old_gpu":4,"new_gpu":2,"eligible":["A40-03"],"after":[],"staging":false},
+    {"name":"rerank","old_nodes":["A40-03"],"old_gpu":2,"new_gpu":2,"eligible":["A100-01","A40-03"],"after":["chat"],"staging":false}
+  ],
+  "max_swing": 4,
+  "limit": 50000
+}

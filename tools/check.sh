@@ -11,3 +11,4 @@ done
 moon build --target js --release --deny-warn
 node tools/oracle.mjs
 node tools/smoke.mjs
+node tools/demo.mjs

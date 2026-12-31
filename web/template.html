@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MoonShiftGPU · 多模型升级规划</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#142c40;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif}main{max-width:1130px;margin:auto;padding:28px 24px}header,nav,.line,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #cbd7dd;padding-bottom:16px}header strong{font: bold 21px monospace;letter-spacing:-1px}small,footer{font-size:13px;color:#516875}header small{color:#087961}h1{font-size:clamp(23px,3vw,32px);margin:24px 0 4px}p{margin:4px 0 14px}nav{justify-content:flex-start;gap:6px;margin:22px 0}button{cursor:pointer;padding:10px 15px;background:white;border:1px solid #c4d1d8;color:#254154;border-radius:7px;font:inherit}button:hover{border-color:#128078}button[aria-pressed=true],#go{background:#12334c;color:#fff;border-color:#12334c}button:disabled{opacity:.45;cursor:default}article{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}section{padding:21px;background:white;border:1px solid #dce5e8;border-radius:12px;min-width:0}h2{font-size:17px;margin:0 0 8px}#status{font-size:22px;color:#067364;font-weight:bold}#legend{font-size:13px;margin:16px 0}i{display:inline-block;width:10px;height:10px;margin:0 5px 0 10px;border-radius:2px}.old{background:#5a7598}.new{background:#098371}.fixed{background:#b6bec7}.idle{background:#e3ebef}.alloc{background:#d68021}.bar{display:flex;height:25px;gap:2px;margin:4px 0 14px;overflow:hidden;border-radius:4px}.bar span{min-width:0}#step{margin-top:20px;padding:12px 14px;border-left:4px solid #087961;background:#edf7f5;overflow-wrap:anywhere}#nodes,.line{overflow-wrap:anywhere}textarea,pre{width:100%;font:13px/1.65 monospace;white-space:pre-wrap;overflow-wrap:anywhere}textarea{border:1px solid #c3d0d8;border-radius:6px;background:#f6f8fa;resize:vertical;height:340px;padding:12px;margin:5px 0 12px;color:#213f50}details{margin-top:16px}summary{cursor:pointer;color:#255f74}footer{margin:20px 0}#facts{margin-top:12px;color:#526877}.controls{margin-top:14px}a{color:#155f74}@media(max-width:760px){article{grid-template-columns:1fr}main{padding:16px 12px}section{padding:16px}button{font-size:14px;padding:9px}textarea{height:255px}}
+</style>
+<main>
+<header><strong>MoonShiftGPU</strong><small>● 本地计算　/　MoonShiftGPU 0.1.0</small></header>
+<h1>多模型升级，先换哪个？</h1>
+<p>选择一组负载，逐步查看新旧副本同时占卡时的资源变化。输入只在本机处理。</p>
+<nav id="tabs"></nav>
+<article>
+<section>
+<div class="line"><div id="status" role="status"></div><small id="states"></small></div>
+<p id="facts"></p>
+<div id="legend"><i class="old"></i>旧副本<i class="new"></i>已切换<i class="alloc"></i>启动中<i class="fixed"></i>预留<i class="idle"></i>空闲</div>
+<div id="nodes"></div><div id="step"></div>
+<div class="controls"><button id="back">← 上一步</button><small id="phase"></small><button id="next">下一步 →</button></div>
+<details><summary>查看求解器原始输出</summary><pre id="out"></pre></details>
+</section>
+<section>
+<h2>集群快照</h2><small>可编辑 JSON。max_swing 指单台临时节点的整卡上限。</small>
+<textarea id="input" spellcheck="false" aria-label="规划输入"></textarea>
+<div class="line"><button id="go">重新规划</button><button id="reset">恢复示例</button></div>
+<small id="edit"></small>
+</section>
+</article>
+<footer>模型假设每次只替换一个副本。新版就绪并接管流量、旧版排空后才释放资源。该工具不操作集群，也无法保证真实部署中的就绪时间与请求成功率。
+<br><a href="https://github.com/yyytttwww888-beep/MoonShiftGPU">源码与算法说明</a> · 使用 Codex 辅助开发
+<details><summary>开源许可与第三方声明</summary><pre><!--NOTICE--></pre></details></footer></main>
+<script type="module">
+/*ENGINE*/
+const samples=/*EXAMPLES*/;
+const $=key=>document.getElementById(key);
+let selected=0, q, r, k=0;
+function draw(){
+ const ok=r.status==='feasible', d=r.dead_end, steps=ok?r.steps:(d?.prefix||[]);
+ const labels={feasible:'可行',blocked:'给定预算内无解',invalid:'输入无效',unknown:'尚未确定',internal_error:'校验失败'};
+ $('status').textContent=labels[r.status]+(ok?' · 最少借 '+r.swing+' 张卡':'');
+ $('states').textContent='已搜索 '+r.states+' 个状态';
+ $('nodes').replaceChildren();
+ $('back').disabled=k===0;
+ $('next').disabled=k>=steps.length*2;
+ $('phase').textContent='阶段 '+k+' / '+steps.length*2;
+ $('facts').textContent=ok?'共 '+steps.length+' 次切换，计划已通过独立回放。':d?'下面展示一条走到阻塞点的路径，不能用于执行。':r.status==='unknown'?'搜索预算耗尽。可提高 limit 后重试。':r.detail;
+ $('step').textContent='';
+ if(!ok&&!d)return;
+ const stats=new Map(q.nodes.map(n=>[n.name,{...n,old:0,new:0,alloc:0}]));
+ if(r.swing)stats.set('@swing',{name:'@swing',gpus:r.swing,reserved:0,old:0,new:0,alloc:0});
+ for(const s of q.services)for(const n of s.old_nodes)stats.get(n).old+=s.old_gpu;
+ for(let i=0;i<k;i++){
+  let a=steps[Math.floor(i/2)],dst=stats.get(a.target),src=stats.get(a.source);
+  if(i%2===0)dst.alloc+=a.allocate;
+  else {dst.alloc-=a.allocate;dst.new+=a.allocate;src[a.source==='@swing'?'new':'old']-=a.release}
+ }
+ for(const n of stats.values()){
+  const idle=n.gpus-n.reserved-n.old-n.new-n.alloc;
+  const label=document.createElement('div');label.className='line';
+  const name=document.createElement('b');name.textContent=n.name;
+  const count=document.createElement('small');count.textContent='空闲 '+idle+' / '+n.gpus+' 卡';
+  label.append(name,count);
+  const bar=document.createElement('div');bar.className='bar';
+  for(const [key,num] of Object.entries({fixed:n.reserved,old:n.old,new:n.new,alloc:n.alloc,idle})){
+    if(!num)continue;
+    const part=document.createElement('span');part.className=key;part.style.flex=String(num);part.title=num+' GPU';bar.append(part)
+  }
+  $('nodes').append(label,bar)
+ }
+ let msg='初始状态。点击下一步，先为新版分配资源。';
+ if(k){
+  let a=steps[Math.floor((k-1)/2)];
+  msg=a.service+' #'+a.replica+'　'+(k%2?'在 '+a.target+' 启动新版，占用 '+a.allocate+' 卡。原副本继续服务。':'新副本就绪，切流并排空后，从 '+a.source+' 释放 '+a.release+' 卡。')
+ }
+ if(k===steps.length*2){
+  if(ok)msg+=' 所有副本已切换，临时节点已清空。';
+  else msg='阻塞原因　'+d.blockers.map(b=>b.service+' #'+b.replica+' '+(b.waiting_for.length?'等待 '+b.waiting_for.join('、'):Object.entries(b.shortage).map(([name,n])=>name+' 缺 '+n+' 卡').join('，'))).join('。')
+ }
+ $('step').textContent=msg
+}
+function submit(){
+ k=0; const s=$('input').value; r=JSON.parse(solve_json(s));
+ q=r.status==='invalid'?null:JSON.parse(s);
+ $('edit').textContent='';$('out').textContent=JSON.stringify(r,null,2);draw()
+}
+function pick(i){
+ selected=i;[...$('tabs').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ $('input').value=samples[i];submit()
+}
+;['01　调整升级顺序','02　临时借卡','03　空卡分散','04　多副本依赖'].forEach((label,i)=>{
+ const b=document.createElement('button');b.textContent=label;b.onclick=()=>pick(i);$('tabs').append(b)
+});
+$('next').onclick=()=>{k++;draw()};$('back').onclick=()=>{k--;draw()};
+$('go').onclick=submit;$('reset').onclick=()=>pick(selected);
+$('input').oninput=()=>{$('edit').textContent='输入已更改，当前仍显示上次结果。'};
+pick(0)
+</script></html>
