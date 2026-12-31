@@ -6,6 +6,8 @@
 
 MoonShiftGPU 是一个 MoonBit 离线规划库。它把每个模型副本的位置放进同一份资源账本，同时搜索升级顺序和落点。可行时返回逐步计划，无解时给出一条阻塞路径及各节点的缺卡数。运行不需要 GPU、模型权重或 Kubernetes 凭据。
 
+**[下载离线演示 MoonShiftGPU.html](https://github.com/yyytttwww888-beep/MoonShiftGPU/raw/refs/heads/main/MoonShiftGPU.html)** · 保存后用浏览器打开即可。可编辑集群配置、重新规划并逐步回放，无需安装 MoonBit 或 Node.js。
+
 ## 一个会改变发布顺序的例子
 
 两台机器各有 4 张卡。服务 A 从 4 卡缩到 2 卡，服务 B 从 2 卡扩到 4 卡。旧副本一直服务到新版就绪。此时先升级 B 会卡住，先升级 A 刚好可行。
