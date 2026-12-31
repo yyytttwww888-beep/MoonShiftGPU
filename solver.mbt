@@ -30,7 +30,7 @@ priv struct Search {
 }
 
 ///|
-/// -1 means original, nonnegative entries are final node indices.
+/// -1 means original, -2 means on the swing node, otherwise a final node.
 /// The position vector determines the entire residual capacity vector.
 fn Search::visit(self : Search) -> Bool {
   if self.loc.iter().all(fn(x) { x >= 0 }) {
@@ -56,28 +56,35 @@ fn Search::visit(self : Search) -> Bool {
     if self.loc[i] >= 0 || s.after.iter().any(fn(d) { pending.contains(d) }) {
       continue
     }
+    let prev = self.loc[i]
+    let spare = self.nodes.length() - 1
+    let src = if prev == -2 { spare } else { u.old }
+    let released = if prev == -2 { s.new_gpu } else { s.old_gpu }
     for t in u.targets {
+      if t == spare && prev == -2 {
+        continue
+      }
       if self.free[t] < s.new_gpu {
         continue
       }
-      self.loc[i] = t
+      self.loc[i] = if t == spare { -2 } else { t }
       self.free[t] -= s.new_gpu
-      self.free[u.old] += s.old_gpu
+      self.free[src] += released
       self.path.push({
         service: s.name,
         replica: u.index,
-        source: self.nodes[u.old],
+        source: self.nodes[src],
         target: self.nodes[t],
         allocate: s.new_gpu,
-        release: s.old_gpu,
+        release: released,
       })
       if self.visit() {
         return true
       }
       ignore(self.path.pop())
-      self.free[u.old] -= s.old_gpu
+      self.free[src] -= released
       self.free[t] += s.new_gpu
-      self.loc[i] = -1
+      self.loc[i] = prev
       if self.limited {
         return false
       }
@@ -93,12 +100,15 @@ fn failure(status : String, detail : String, states : Int32) -> Report {
 
 ///|
 /// Plan one serialized rollout with strict preservation of ready replica counts.
-pub fn plan(c : Cluster, limit~ : Int32 = 50000) -> Report {
+pub fn plan(c : Cluster, swing~ : Int32 = 0, limit~ : Int32 = 50000) -> Report {
   if validate(c) is Some(e) {
     return failure("invalid", e, 0)
   }
   if limit < 1 || limit > 500000 {
     return failure("invalid", "limit must be 1..500000", 0)
+  }
+  if swing < 0 || swing > 4096 {
+    return failure("invalid", "swing must be 0..4096", 0)
   }
   let ids : Map[String, Int32] = Map([])
   let nodes = []
@@ -108,9 +118,14 @@ pub fn plan(c : Cluster, limit~ : Int32 = 50000) -> Report {
     nodes.push(n.name)
     free.push(n.gpus - n.reserved)
   }
+  nodes.push("@swing")
+  free.push(swing)
   let slots : Array[Slot] = []
   for s in c.services {
     let targets = s.eligible.map(fn(n) { ids[n] })
+    if s.staging && swing >= s.new_gpu {
+      targets.push(nodes.length() - 1)
+    }
     for index, n in s.old_nodes {
       let old = ids[n]
       free[old] -= s.old_gpu
@@ -135,13 +150,13 @@ pub fn plan(c : Cluster, limit~ : Int32 = 50000) -> Report {
   if !ok {
     return failure("blocked", "no complete plan", states)
   }
-  if verify(c, search.path) is Some(e) {
+  if verify(c, search.path, swing~) is Some(e) {
     return failure("internal_error", e, states)
   }
   {
     status: "feasible",
     detail: "replay verified",
-    swing: 0,
+    swing,
     states,
     steps: search.path,
   }

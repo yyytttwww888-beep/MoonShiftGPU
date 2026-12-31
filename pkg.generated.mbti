@@ -6,7 +6,9 @@ import {
 }
 
 // Values
-pub fn plan(Cluster, limit? : Int32) -> Report
+pub fn minimum(Cluster, max_swing? : Int32, limit? : Int32) -> Report
+
+pub fn plan(Cluster, swing? : Int32, limit? : Int32) -> Report
 
 pub fn validate(Cluster) -> String?
 
