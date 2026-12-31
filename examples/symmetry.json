@@ -1,0 +1,9 @@
+{
+  "nodes":[{"name":"box","gpus":20,"reserved":0}],
+  "services":[
+    {"name":"model","old_nodes":["box","box","box","box","box","box","box","box","box","box"],
+     "old_gpu":1,"new_gpu":2,"eligible":["box"],"after":[],"staging":false}
+  ],
+  "max_swing":0,
+  "limit":50000
+}

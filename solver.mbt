@@ -53,6 +53,9 @@ fn Search::visit(self : Search) -> Bool {
       pending[u.spec.name] = true
     }
   }
+  // For a given service, two pending copies on the same source have
+  // identical demand, targets and dependency effects. Choose one representative.
+  let tried : Map[String, Map[Int32, Bool]] = Map([])
   let mut moved = false
   for i, u in self.slots {
     let s = u.spec
@@ -62,6 +65,18 @@ fn Search::visit(self : Search) -> Bool {
     let prev = self.loc[i]
     let spare = self.nodes.length() - 1
     let src = if prev == -2 { spare } else { u.old }
+    let sources = match tried.get(s.name) {
+      Some(m) => m
+      None => {
+        let m = Map([])
+        tried[s.name] = m
+        m
+      }
+    }
+    if sources.contains(src) {
+      continue
+    }
+    sources[src] = true
     let released = if prev == -2 { s.new_gpu } else { s.old_gpu }
     for t in u.targets {
       if t == spare && prev == -2 {
