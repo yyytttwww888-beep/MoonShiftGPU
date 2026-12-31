@@ -10,6 +10,8 @@ pub fn minimum(Cluster, max_swing? : Int32, limit? : Int32) -> Report
 
 pub fn plan(Cluster, swing? : Int32, limit? : Int32) -> Report
 
+pub fn solve(String) -> Report
+
 pub fn validate(Cluster) -> String?
 
 pub fn verify(Cluster, Array[Step], swing? : Int32) -> String?
@@ -53,6 +55,14 @@ pub struct Report {
   states : Int32
   dead_end : DeadEnd?
   steps : Array[Step]
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Request {
+  nodes : Array[Node]
+  services : Array[Service]
+  max_swing : Int32
+  limit : Int32
 }
 
 #derive(@json.FromJson, @json.ToJson)

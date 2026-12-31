@@ -1,0 +1,8 @@
+{
+  "nodes": [{"name":"east","gpus":4,"reserved":1},{"name":"west","gpus":4,"reserved":2}],
+  "services": [
+    {"name":"chat","old_nodes":["east"],"old_gpu":1,"new_gpu":4,"eligible":["east","west"],"after":[],"staging":false}
+  ],
+  "max_swing": 0,
+  "limit": 50000
+}

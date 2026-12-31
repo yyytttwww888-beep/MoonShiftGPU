@@ -1,0 +1,12 @@
+{
+  "nodes": [
+    {"name":"n1","gpus":4,"reserved":0},
+    {"name":"n2","gpus":4,"reserved":0}
+  ],
+  "services": [
+    {"name":"B","old_nodes":["n2"],"old_gpu":2,"new_gpu":4,"eligible":["n1","n2"],"after":[],"staging":true},
+    {"name":"A","old_nodes":["n1"],"old_gpu":4,"new_gpu":2,"eligible":["n1","n2"],"after":[],"staging":true}
+  ],
+  "max_swing": 8,
+  "limit": 50000
+}

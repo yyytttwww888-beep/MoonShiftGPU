@@ -1,0 +1,7 @@
+import {
+  "yyytttwww888-beep/moonshiftgpu" @gpu,
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "executable")

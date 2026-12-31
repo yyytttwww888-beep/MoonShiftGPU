@@ -1,0 +1,8 @@
+{
+  "nodes": [{"name":"worker","gpus":4,"reserved":1}],
+  "services": [
+    {"name":"reranker","old_nodes":["worker"],"old_gpu":3,"new_gpu":2,"eligible":["worker"],"after":[],"staging":true}
+  ],
+  "max_swing": 4,
+  "limit": 50000
+}
