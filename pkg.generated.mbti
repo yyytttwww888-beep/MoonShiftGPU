@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn plan(Cluster, limit? : Int32) -> Report
+
 pub fn validate(Cluster) -> String?
 
 pub fn verify(Cluster, Array[Step], swing? : Int32) -> String?
@@ -24,6 +26,15 @@ pub(all) struct Node {
   name : String
   gpus : Int32
   reserved : Int32
+}
+
+#derive(@json.ToJson)
+pub struct Report {
+  status : String
+  detail : String
+  swing : Int32
+  states : Int32
+  steps : Array[Step]
 }
 
 #derive(@json.FromJson, @json.ToJson)
