@@ -8,6 +8,8 @@ import {
 // Values
 pub fn validate(Cluster) -> String?
 
+pub fn verify(Cluster, Array[Step], swing? : Int32) -> String?
+
 // Errors
 
 // Types and methods
@@ -33,6 +35,16 @@ pub(all) struct Service {
   eligible : Array[String]
   after : Array[String]
   staging : Bool
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Step {
+  service : String
+  replica : Int32
+  source : String
+  target : String
+  allocate : Int32
+  release : Int32
 }
 
 // Type aliases
